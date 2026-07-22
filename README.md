@@ -38,7 +38,7 @@ Tous les quatre s'auto-hébergent facilement en conteneurs Docker.
 
 ## ⚠️ Point de vigilance avant de choisir votre wiki
 
-On a testé **AFFiNE** et **Docmost** avant Wiki.js — les deux ont une API
+J'ai testé **AFFiNE** et **Docmost** avant Wiki.js — les deux ont une API
 bridée derrière une licence payante en self-hosted, ce qui bloque
 l'automatisation. **Wiki.js** est le seul des trois avec une API GraphQL
 complète et gratuite. Vérifiez toujours ce point avant de vous lancer avec
@@ -48,7 +48,7 @@ un autre wiki.
 
 1. Déployez Wiki.js + PostgreSQL (⚠️ pensez à monter un volume pour
    `/wiki/data/uploads`, sinon vos images uploadées disparaissent au
-   moindre redémarrage du conteneur — on s'est fait avoir)
+   moindre redémarrage du conteneur — je me suis fait fait avoir)
 2. Déployez Ollama, `ollama pull llama3.1:8b`
 3. Déployez n8n
 4. Dans Wiki.js : Admin → API Access → générez un token
@@ -76,7 +76,7 @@ Pointesable). Trois nœuds contiennent des éléments spécifiques à modifier :
 ## Limites connues
 
 - **Un personnage très mentionné dans le résumé peut dépasser la capacité
-  de contexte du modèle** (on tourne avec `num_ctx: 8192` pour tenir dans
+  de contexte du modèle** (ça tourne avec `num_ctx: 8192` pour tenir dans
   16 Go de RAM) — la synthèse peut alors avoir des trous. Pas encore résolu
   chez nous pour nos PJ principaux.
 - Le modèle fait occasionnellement des erreurs de catégorisation (un lieu
@@ -92,7 +92,4 @@ rencontrés, les prompts exacts) est disponible sur demande — c'est plus
 dense, pensé pour quelqu'un qui veut comprendre chaque décision plutôt que
 juste faire tourner le système.
 
----
 
-Des questions ou des retours ? Ravi d'en discuter — c'est encore jeune et
-perfectible.
