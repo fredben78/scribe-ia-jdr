@@ -1,0 +1,442 @@
+{
+  "name": "Lieux résumé par fiche",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        20
+      ],
+      "id": "7f5b7f38-16be-4041-b53b-1d2681f86e01",
+      "name": "When clicking ‘Test workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pages = $('GraphQL pnj-list').first().json.data.pages.list;\nconst resume = $input.first().json.data.pages.singleByPath.content;\n\nconst factionPages = pages.filter(p => p.path.startsWith('lieux/'));\n\nconst allDates = [...resume.matchAll(/##\\s*(\\d{2})\\/(\\d{2})\\/(\\d{4})/g)]\n  .map(m => ({ str: `${m[1]}/${m[2]}/${m[3]}`, sort: `${m[3]}${m[2]}${m[1]}` }));\nconst dateActuelle = allDates.length\n  ? allDates.reduce((a, b) => (b.sort > a.sort ? b : a)).str\n  : \"date inconnue\";\n\nconst filterMentions = (nom) => {\n  const parts = resume.split(/\\n\\s*\\n/);\n  let currentDate = \"\";\n  const kept = [];\n  for (const p of parts) {\n    const dateMatch = p.match(/##\\s*(\\d{2}\\/\\d{2}\\/\\d{4})/);\n    if (dateMatch) currentDate = dateMatch[1];\n    if (p.toLowerCase().includes(nom.toLowerCase())) {\n      kept.push(`[${currentDate}] ${p}`);\n    }\n  }\n  return kept.join('\\n\\n');\n};\n\nconst results = [];\nfor (const p of factionPages) {\n  const mentions = filterMentions(p.title);\n  if (mentions.length < 50) continue;\n  results.push({ json: { id: p.id, path: p.path, title: p.title, mentions: mentions, dateActuelle: dateActuelle } });\n}\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        20
+      ],
+      "id": "ad625bfa-a247-41ce-b081-69fdc2dd84d4",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "endpoint": "http://wikijs:3000/graphql",
+        "query": "{\n  pages { list(orderBy: TITLE) { id path title } }\n}",
+        "variables": "{}",
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.graphql",
+      "typeVersion": 1.1,
+      "position": [
+        -100,
+        20
+      ],
+      "id": "c77bc11d-6455-47e5-83c2-9b98b74d2d65",
+      "name": "GraphQL pnj-list"
+    },
+    {
+      "parameters": {
+        "endpoint": "http://wikijs:3000/graphql",
+        "query": "{ pages { singleByPath(path: \"resumes/campagne\", locale: \"en\") { content } } }",
+        "variables": "{}",
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.graphql",
+      "typeVersion": 1.1,
+      "position": [
+        120,
+        20
+      ],
+      "id": "02992d67-7a05-4567-8ea3-59b00204314b",
+      "name": "GraphQL1 pnj-content"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: \"llama3.1:8b\", prompt: \"Tu es un scribe de campagne JDR. Tu travailles UNIQUEMENT à partir des passages fournis ci-dessous, extraits du résumé de campagne. Tu n'inventes RIEN.\\n\\nRédige une synthèse sur le lieu \" + $json.title + \", décrivant sa nature, ce qui s'y est déroulé et son importance dans l'histoire jusqu'ici, en français, style sobre. Nous sommes actuellement au \" + $json.dateActuelle + \" dans le calendrier des SESSIONS JOUÉES (pas le temps qui s'écoule dans l'histoire elle-même). N'utilise JAMAIS cette date pour évoquer un écart temporel narratif — cette date sert uniquement à toi pour savoir quels passages sont les plus récents. Le temps qui passe DANS l'histoire doit être déduit uniquement des indices narratifs présents dans les passages fournis. Distingue clairement ce qui appartient au passé (événements résolus dans ce lieu) de la situation la plus récente.\\n\\nDeux exigences à respecter ENSEMBLE : 1. CONTENU complet — reprends TOUTES les informations pertinentes, sans en omettre. La longueur suit la richesse du contenu source. 2. FORME simple — phrases courtes et directes, une idée par phrase, sans tournures alambiquées. Simple ne veut pas dire moins complet.\\n\\nNe rembourre jamais artificiellement, ne coupe jamais une information pertinente.\\n\\nPASSAGES DU RÉSUMÉ MENTIONNANT \" + $json.title.toUpperCase() + \" :\\n\" + $json.mentions + \"\\n\\nRéponds UNIQUEMENT avec la synthèse, sans titre ni commentaire.\", stream: false, options: { num_ctx: 8192 } } }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        20
+      ],
+      "id": "0fdb9177-7b8f-4165-b24d-10cbf7b3d50b",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const synthese = $json.response;\nconst meta = $('Code').item.json; // le nœud Code qui a produit title/path/id\nreturn {\n  json: {\n    id: meta.id,\n    path: meta.path,\n    title: meta.title,\n    synthese: synthese\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        20
+      ],
+      "id": "674c3d97-4418-417f-9d27-1ace64fceb5d",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "endpoint": "http://wikijs:3000/graphql",
+        "query": "={{ '{ pages { singleByPath(path: \"' + $json.path + '\", locale: \"en\") { id content } } }' }}",
+        "variables": "{}",
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.graphql",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        20
+      ],
+      "id": "259e2212-447c-4ede-ad7c-8f421aa7d7a9",
+      "name": "GraphQL"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const meta = $('Code1').item.json;\nconst pageData = $json.data.pages.singleByPath;\nlet content = pageData.content;\nconst pageId = pageData.id;\n\n// Récupère le bloc image s'il existe\nconst imgMatch = content.match(/<p>\\s*<img[\\s\\S]*?<\\/p>/);\nconst imgBlock = imgMatch ? imgMatch[0] + '\\n\\n' : '';\n\n// Récupère tout à partir du titre H1\nconst h1Match = content.match(/^# [\\s\\S]*/m);\nconst bodyFromH1 = h1Match ? h1Match[0] : content;\n\nconst lines = bodyFromH1.split('\\n');\nconst titleLine = lines[0];\n\n// Le reste du corps, en retirant l'ancien paragraphe d'intro (tout ce qui précède la première section ##)\nlet rest = lines.slice(1).join('\\n').replace(/^\\s+/, '');\nconst firstSectionIndex = rest.search(/^##\\s/m);\nif (firstSectionIndex > 0) {\n  rest = rest.slice(firstSectionIndex);\n}\n\n// Construit la citation multi-ligne : chaque ligne (y compris les lignes vides entre paragraphes) doit porter le préfixe >\nconst syntheseCitee = ('**En résumé :** ' + meta.synthese)\n  .split('\\n')\n  .map(l => l.trim() === '' ? '>' : '> ' + l)\n  .join('\\n');\n\nconst newContent = imgBlock + titleLine + '\\n\\n' + syntheseCitee + '\\n\\n' + rest;\n\nconst body = {\n  query: \"mutation ($id: Int!, $content: String!, $title: String!) { pages { update(id: $id, content: $content, editor: \\\"markdown\\\", locale: \\\"en\\\", isPrivate: false, isPublished: true, tags: [\\\"entite\\\"], title: $title, description: \\\"\\\") { responseResult { succeeded message } } } }\",\n  variables: {\n    id: pageId,\n    content: newContent,\n    title: meta.title\n  }\n};\n\nreturn { json: { body: JSON.stringify(body) } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        20
+      ],
+      "id": "a0aa0fa2-dabf-4611-802d-93f6f1e0a598",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        20
+      ],
+      "id": "105fd115-b426-4b17-9f3b-a710469b8749",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        560,
+        20
+      ],
+      "id": "7aa2035f-6563-4744-8364-65fca780a7c0",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -280,
+        -180
+      ],
+      "id": "60916efc-925b-4a9a-9772-624cbab2e37e",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $('Code').all();\nconst noms = allItems.map(i => i.json.title).filter(Boolean);\n\nconst message = noms.length > 0\n  ? `🗺️ **Synthèses Lieux mises à jour**\\n\\n${noms.length} fiche(s) enrichie(s) :\\n${noms.map(n => `- ${n}`).join('\\n')}`\n  : `🗺️ Synthèses Lieux : aucune fiche à traiter cette fois.`;\n\nreturn [{ json: { message } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        -120
+      ],
+      "id": "75d7494d-fa4e-4f1e-af9c-9a43006d8c38",
+      "name": "Code3"
+    },
+    {
+      "parameters": {
+        "channelId": "1yr7knsmk38upg8xh53equj9aa",
+        "message": "={{ $json.message }}",
+        "attachments": [],
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.mattermost",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -120
+      ],
+      "id": "815c27b7-6486-4098-9bdf-65bb09e5e7d2",
+      "name": "Mattermost",
+      "credentials": {
+        "mattermostApi": {
+          "id": "ZfSi9U8t6gG8y3q4",
+          "name": "Mattermost account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $('When Executed by Another Workflow').first().json;\nreturn [{ json: trigger }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -260
+      ],
+      "id": "1fee7ed1-bb27-4178-8739-9504ba13750d",
+      "name": "Code4"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "DQGFdWMyxVKWqIKj",
+          "mode": "list",
+          "cachedResultName": "JDR - Liens inter-fiches"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1020,
+        -260
+      ],
+      "id": "f20e5c0d-a455-4418-a40b-b6648e2e4463",
+      "name": "Execute Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "GraphQL pnj-list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GraphQL pnj-list": {
+      "main": [
+        [
+          {
+            "node": "GraphQL1 pnj-content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GraphQL1 pnj-content": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "GraphQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GraphQL": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Code4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "GraphQL pnj-list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code3": {
+      "main": [
+        [
+          {
+            "node": "Mattermost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code4": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 10800
+  },
+  "versionId": "207190b2-e395-4e51-8c6f-0997ef934778",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "319216e6ddc5d54100fbf801eedc5b1ccffe1e1549eb7e627df4e4f7429d7b65"
+  },
+  "id": "FEmzCNM0dOhSOfz6",
+  "tags": []
+}

@@ -1,0 +1,834 @@
+{
+  "name": "JDR - Résumé de partie",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "jdr-resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "fa8dd9f4-e5f0-44f4-b7cd-16d57e6e3a08",
+      "name": "Webhook",
+      "webhookId": "98faa9bf-f07e-49fc-9dbd-b00d4d80279f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Code').item.json.ollamaExtract }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        240
+      ],
+      "id": "a8dbc04a-879e-4091-95ca-b48798a4821d",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body.text.replace('!resume', '').trim();\n\nconst prompt = `Tu es un scribe de campagne JDR. Tu travailles UNIQUEMENT à partir de la source fournie. Tu n'inventes RIEN.\nCONTEXTE — Les personnages joueurs (PJ) de la campagne sont :\n- Flinn (joué par Joueur 1) : roublard demi-elfe\n- Briathor (joué par Joueur 2) : clerc-guerrier demi-orque, fidèle de Tempus\n- Drogho (joué par Joueur 3) : moine humain shoanti\n- Panoramis Parroh, surnommé Pano (joué par Joueur 4) : druide gnome, neveu du cartographe Vesnuth Parroh\nCes quatre personnages et leurs joueurs ne sont JAMAIS des entités à extraire.\nExtrait de la source la date de la session et TOUTES les entités mentionnées, même brièvement : chaque personnage nommé, chaque lieu nommé, chaque famille, chaque organisation, chaque divinité ou culte cité. Sois EXHAUSTIF — il vaut mieux extraire une entité mineure que d'en oublier une. Réponds en JSON avec exactement cette structure : :\n{\"date_session\": \"date de la session telle qu'écrite dans la source, ou 'inconnue'\", \"entites\": [{\"nom\": \"Nom exact\", \"type\": \"pnj|lieu|faction|culte\", \"statut\": \"allié|ennemi|neutre|inconnu\", \"infos\": \"les informations nouvelles apportées par cette session sur cette entité, en 2-4 phrases factuelles\"}]}\nRègles :\n- pnj = personnage non-joueur nommé\n- lieu = ville, bâtiment, région, donjon nommé\n- faction = famille, organisation, tribu, groupe\n- culte = religion, divinité vénérée, secte\n- N'inclus une entité QUE si la session apporte des informations sur elle\n- objet = uniquement un objet REMARQUABLE : objet magique, artefact, relique, statue ou œuvre d'importance. Les objets communs (armes ordinaires, pièces, gemmes, bijoux sans propriété particulière) ne sont JAMAIS des entités.\n- Dans les infos, tu peux mentionner les PJ par leur nom (ex: 'a provoqué Briathor')\n\nSOURCE :\n${raw}`;\n\nreturn [{\n  json: {\n    rawText: raw,\n    ollamaExtract: {\n      model: \"llama3.1:8b\",\n      prompt: prompt,\n      stream: false,\n      format: \"json\",\n      options: { num_ctx: 8192, temperature: 0 }\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        0
+      ],
+      "id": "64ac6648-b3eb-4370-86b4-8269b98f50e8",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        -60
+      ],
+      "id": "a3e0873d-f9b2-41b7-9fa6-2cdc67d5aa9f",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d218b3cd-a171-4a5b-af91-8b09aa3ad7e1",
+              "leftValue": "={{ $json.data.pages.singleByPath }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "1a2f40d8-e2ef-49cc-8871-2fc3e8f3dcef",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"query\": \"{ pages { singleByPath(path: \\\"resumes/campagne\\\", locale: \\\"en\\\") { id title content } } }\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "84d74f52-6b0e-49bb-b755-f7d10f62b63d",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $('Code').item.json.rawText;\n\nconst body = {\n  query: \"mutation ($content: String!, $title: String!) { pages { create(content: $content, description: \\\"\\\", editor: \\\"markdown\\\", isPrivate: false, isPublished: true, locale: \\\"en\\\", path: \\\"resumes/campagne\\\", tags: [\\\"resume\\\"], title: $title) { responseResult { succeeded message } page { id } } } }\",\n  variables: {\n    content: raw,\n    title: \"Résumés de campagne\"\n  }\n};\n\nreturn [{ json: { body: JSON.stringify(body) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        -100
+      ],
+      "id": "961e7605-5577-418a-a0e7-5a6f8185a166",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Réponse Ollama depuis le nœud d'extraction\nconst data = JSON.parse($('HTTP Request').item.json.response);\nconst entites = data.entites;\nconst dateSession = data.date_session || \"date inconnue\";\n\n// Pages et assets existants depuis le nœud GraphQL\nconst existingPages = $input.first().json.data.pages.list;\nconst assetsList = ($input.first().json.data.assets && $input.first().json.data.assets.list) || [];\n\nconst normalize = s => s.toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();\n\n// --- Matching portraits (jetons >= 4 lettres en commun) ---\nconst tokensOf = s => normalize(s).replace(/_/g, \"-\").replace(/[0-9]+/g, \"\").split(/[^a-z]+/).filter(t => t.length >= 4);\n\nconst findPortrait = (nom) => {\n  const nomTokens = tokensOf(nom);\n  for (const a of assetsList) {\n    const aTokens = tokensOf(a.filename.replace(/\\.[a-z]+$/, \"\"));\n    if (aTokens.some(t => nomTokens.includes(t))) return \"/\" + a.filename;\n  }\n  return null;\n};\n\n// --- Filtre PJ ---\nconst PJ_TOKENS = [\"flinn\", \"briathor\", \"drogho\", \"panoramis\", \"pano\"];\nconst filtered = entites.filter(e => {\n  const n = normalize(e.nom);\n  return !PJ_TOKENS.some(t => n === t || n.includes(t));\n});\n\n// --- Lieux de Pointesable (fusion dans la fiche ville) ---\nconst LIEUX_POINTESABLE = [\n  \"la cathedrale de pointesable\",\"l'ossuaire de pointesable\",\"le cerf blanc\",\"la voie nord\",\n  \"la bijouterie\",\"le bord du depotoir\",\"la cabane de gorvi\",\"le sage\",\"le serrurier\",\n  \"la garnison de pointesable\",\"l'hotel de ville de pointesable\",\"l'armurerie de savah\",\n  \"chez risa\",\"la tannerie de rovansky\",\"la forge du chien rouge\",\"le garde manger du cloporte\",\n  \"les solutions en bouteille\",\"la taverne de la dent-cassee\",\"la maison des pierres bleues\",\n  \"la verrerie de pointesable\",\"aux delices de pointesable\",\"au gobelin curieux\",\n  \"le theatre de pointesable\",\"la guilde des charpentiers\",\"la scierie de pointesable\",\n  \"le bazar\",\"l'academie du turandarok\",\"la maison de madame mvashti\",\"l'epicerie\",\n  \"aux vetements fins de vernah\",\"les chariots de wheen\",\"le moulin des scarnetti\",\"la myxine\",\n  \"le marche au poisson de valdemar\",\"le marche de pointesable\",\"la boucherie de pointesable\",\n  \"le dragon rouille\",\"les ecuries du gobelin ecrabouille\",\"la brasserie des deux chevaliers\",\n  \"la ligue mercantile de pointesable\",\"la boutique de pointesable\",\"la musette de l'homme gras\",\n  \"les chattons de la pixie\",\"le serpent a plumes\",\"chez hannah\",\"le chantier naval de pointesable\",\n  \"le manoir des valdemar\",\"le manoir des scarnetti\",\"le manoir des kaijitsu\",\"le manoir des deverin\"\n];\n\nconst isLieuPointesable = (nom) => {\n  const n = normalize(nom);\n  return LIEUX_POINTESABLE.some(l => l === n || ((l.includes(n) || n.includes(l)) && Math.min(l.length, n.length) >= 5));\n};\n\nconst prefixMap = {\n  \"pnj\": \"pnj/\",\n  \"lieu\": \"lieux/\",\n  \"faction\": \"factions/\",\n  \"culte\": \"cultes/\",\n  \"objet\": \"autres/\"\n};\n\n// --- Résolution d'alias sur les pages existantes ---\nconst resolveEntity = (nom, computedPath) => {\n  const n = normalize(nom);\n  for (const p of existingPages) {\n    const t = normalize(p.title);\n    if (t === n) return { path: p.path, nom: p.title };\n    if ((t.includes(n) || n.includes(t)) && Math.min(t.length, n.length) >= 4) {\n      return { path: p.path, nom: p.title };\n    }\n  }\n  return { path: computedPath, nom: nom };\n};\n\n// --- Construction des entités ---\nconst results = filtered.map(e => {\n  let nom = e.nom, type = e.type, infos = e.infos;\n  // Redirection : un lieu de Pointesable devient un enrichissement de la fiche Pointesable\n  if (e.type === \"lieu\" && isLieuPointesable(e.nom) && normalize(e.nom) !== \"pointesable\") {\n    infos = `[${e.nom}] ${e.infos}`;\n    nom = \"Pointesable\";\n  }\n  // Redirection : tout objet remarquable va dans la fiche unique\n  if (e.type === \"objet\") {\n    infos = `[${e.nom}] ${e.infos}`;\n    nom = \"Objets remarquables\";\n  }\n  const slug = normalize(nom).replace(/\\s+/g, '-').replace(/[^a-z0-9-]/g, '');\n  const computedPath = (prefixMap[type] || \"autres/\") + slug;\n  const resolved = resolveEntity(nom, computedPath);\n  return {\n    nom: resolved.nom,\n    type: type,\n    statut: e.statut,\n    infos: infos,\n    dateSession: dateSession,\n    path: resolved.path,\n    img: findPortrait(resolved.nom)\n  };\n});\n\n// --- Dédoublonnage intra-run ---\nconst byPath = {};\nfor (const r of results) {\n  const n = normalize(r.nom);\n  let target = null;\n  for (const key of Object.keys(byPath)) {\n    const t = normalize(byPath[key].nom);\n    if (t === n || ((t.includes(n) || n.includes(t)) && Math.min(t.length, n.length) >= 4)) {\n      target = key;\n      break;\n    }\n  }\n  if (target) {\n    byPath[target].infos += \" \" + r.infos;\n  } else {\n    byPath[r.path] = r;\n  }\n}\n\nreturn Object.values(byPath).map(r => ({ json: r }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        0
+      ],
+      "id": "b2c35d07-5c17-4832-b093-63f6a9459324",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: `{ pages { singleByPath(path: \"${$json.path}\", locale: \"en\") { id content } } }` }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2500,
+        0
+      ],
+      "id": "af3beb2a-04e5-40db-9b8e-7e1891a65746",
+      "name": "HTTP Request3",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ffb9c6c9-49d9-406e-a35b-ec8a6d5f929b",
+              "leftValue": "={{ $json.data.pages.singleByPath }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        0
+      ],
+      "id": "35e033e5-84ab-4629-9b76-b957facbe52e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const entite = $('Code2').itemMatching($itemIndex).json;\nconst today = entite.dateSession;\n\nconst prompt = `Tu es un scribe de campagne JDR. Tu rédiges en français, style sobre et factuel.\nRÈGLE ABSOLUE : chaque phrase de la fiche doit provenir DIRECTEMENT des informations fournies ci-dessous. Tu n'ajoutes AUCUN détail inventé : pas de description physique non fournie, pas de géographie non fournie, pas d'histoire non fournie. Une fiche courte et exacte vaut mieux qu'une fiche riche et fausse.\nContexte : les personnages joueurs sont Flinn, Briathor, Drogho et Panoramis (dit Pano). Tu peux les mentionner uniquement si les informations fournies les mentionnent.\nPour désigner collectivement les personnages joueurs, utilise toujours \"le groupe\".\nRédige la fiche wiki initiale de cette entité (type: ${entite.type}) en Markdown :\n- Un titre # avec le nom\n- Un paragraphe reformulant UNIQUEMENT les informations fournies\n- Si les informations contiennent des passages préfixés par un nom entre crochets (ex: [La Garnison]), crée une section ## pour chacun\n- Une section \"## Chronologie\" avec une entrée du ${today} résumant en une phrase ce qui a été appris\nENTITÉ : ${entite.nom}\nSTATUT : ${entite.statut}\nINFORMATIONS FOURNIES : ${entite.infos}\nRéponds UNIQUEMENT avec le Markdown, sans commentaire avant ou après.`;\n\nconst ollamaBody = {\n  model: \"llama3.1:8b\",\n  prompt: prompt,\n  stream: false,\n  options: { num_ctx: 8192 }\n};\n\nreturn {\n  json: {\n    ollamaBody: JSON.stringify(ollamaBody),\n    nom: entite.nom,\n    path: entite.path,\n    img: entite.img\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        -220
+      ],
+      "id": "c873ca6e-7151-4711-ad4a-775572eda769",
+      "name": "Code3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3660,
+        -200
+      ],
+      "id": "82d20ef5-b46c-42d4-ad83-81e4789eca74",
+      "name": "HTTP Request4"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const entite = $('Code2').itemMatching($itemIndex).json;\nconst searchResult = $input.item.json;\nconst existingContent = searchResult.data.pages.singleByPath.content;\nconst pageId = searchResult.data.pages.singleByPath.id;\nconst today = entite.dateSession;\n\n// Retire un éventuel bloc image d'en-tête : il sera reposé proprement par Code7\nconst imgMatch = existingContent.match(/^\\s*<p>[\\s\\S]*?<img[\\s\\S]*?<\\/p>\\s*/);\nconst contentForOllama = imgMatch ? existingContent.slice(imgMatch[0].length) : existingContent;\n\nconst prompt = `Tu es un scribe de campagne JDR. Tu rédiges en français, style sobre et factuel.\nRÈGLE ABSOLUE : tu ne peux utiliser QUE le contenu de la fiche actuelle et les nouvelles informations fournies. Tu n'ajoutes AUCUN détail inventé.\nContexte : les personnages joueurs sont Flinn, Briathor, Drogho et Panoramis (dit Pano).\nPour désigner collectivement les personnages joueurs, utilise toujours \"le groupe\".\nMets à jour cette fiche wiki (type: ${entite.type}) :\n- Intègre les nouvelles informations dans le corps existant\n- Si la perception de l'entité évolue, une phrase sobre suffit pour le noter\n- Ne supprime rien de la fiche actuelle\n- Ajoute une entrée datée du ${today} dans \"## Chronologie\" (crée la section si absente)\n- Si les nouvelles informations contiennent des passages préfixés par un nom entre crochets (ex: [La Garnison]), intègre chacun dans la section ## de ce nom (crée la section si absente)\nFICHE ACTUELLE :\n${contentForOllama}\nNOUVEAU STATUT : ${entite.statut}\nNOUVELLES INFORMATIONS : ${entite.infos}\nRéponds UNIQUEMENT avec le Markdown complet de la fiche mise à jour, sans commentaire.`;\n\nconst ollamaBody = {\n  model: \"llama3.1:8b\",\n  prompt: prompt,\n  stream: false,\n  options: { num_ctx: 8192 }\n};\n\nreturn {\n  json: {\n    ollamaBody: JSON.stringify(ollamaBody),\n    nom: entite.nom,\n    pageId: pageId,\n    img: entite.img\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2900,
+        180
+      ],
+      "id": "251cfc2c-c0cd-496d-83df-2b47aca04384",
+      "name": "Code4"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3680,
+        180
+      ],
+      "id": "a0ac7e65-90f3-46b5-be7b-938a2810c413",
+      "name": "HTTP Request5"
+    },
+    {
+      "parameters": {
+        "jsCode": "const existingContent = $json.data.pages.singleByPath.content;\nconst pageId = $json.data.pages.singleByPath.id;\nconst raw = $('Code').item.json.rawText;\n\nconst updatedContent = existingContent + \"\\n\\n---\\n\\n\" + raw;\n\nconst body = {\n  query: \"mutation ($id: Int!, $content: String!) { pages { update(id: $id, content: $content, editor: \\\"markdown\\\", locale: \\\"en\\\", isPrivate: false, isPublished: true, tags: [\\\"resume\\\"], title: \\\"Résumés de campagne\\\", description: \\\"\\\") { responseResult { succeeded message } } } }\",\n  variables: {\n    id: pageId,\n    content: updatedContent\n  }\n};\n\nreturn [{ json: { body: JSON.stringify(body) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        100
+      ],
+      "id": "679740f5-e5cc-46ed-9fa5-97eff604423a",
+      "name": "Code5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://wikijs:3000/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ],
+      "id": "2a8ba4e4-ee01-4291-a4a9-ce66d9e46ed7",
+      "name": "HTTP Request6"
+    },
+    {
+      "parameters": {
+        "channelId": "1yr7knsmk38upg8xh53equj9aa",
+        "message": "={{ $json.message }}",
+        "attachments": [],
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.mattermost",
+      "typeVersion": 1,
+      "position": [
+        4500,
+        0
+      ],
+      "id": "b93a729e-5293-404b-b03b-e2c6824bdb7c",
+      "name": "Mattermost",
+      "credentials": {
+        "mattermostApi": {
+          "id": "ZfSi9U8t6gG8y3q4",
+          "name": "Mattermost account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.ollamaBody }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3160,
+        -220
+      ],
+      "id": "355407ac-e79c-42d9-a46d-dbb3c2500bd8",
+      "name": "HTTP Request7"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const meta = $('Code3').itemMatching($itemIndex).json;\nconst imgBlock = meta.img ? `<p><img src=\"${meta.img}\" alt=\"${meta.nom}\" style=\"float: right; width: 300px; margin-left: 10px;\"></p>\\n\\n` : \"\";\nconst fiche = imgBlock + $input.item.json.response;\n\nconst body = {\n  query: \"mutation ($content: String!, $title: String!, $path: String!) { pages { create(content: $content, description: \\\"\\\", editor: \\\"markdown\\\", isPrivate: false, isPublished: true, locale: \\\"en\\\", path: $path, tags: [\\\"entite\\\"], title: $title) { responseResult { succeeded message } page { id } } } }\",\n  variables: {\n    content: fiche,\n    title: meta.nom,\n    path: meta.path\n  }\n};\n\nreturn { json: { body: JSON.stringify(body) } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        -220
+      ],
+      "id": "45a89568-6866-46fb-9a2c-7b3dc4828096",
+      "name": "Code6"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={{ $json.ollamaBody }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3180,
+        180
+      ],
+      "id": "deb0cc18-ff84-4fd0-8502-bfa2aab4895a",
+      "name": "HTTP Request8"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const meta = $('Code4').itemMatching($itemIndex).json;\nconst imgBlock = meta.img ? `<p><img src=\"${meta.img}\" alt=\"${meta.nom}\" style=\"float: right; width: 300px; margin-left: 10px;\"></p>\\n\\n` : \"\";\nconst fiche = imgBlock + $input.item.json.response;\n\nconst body = {\n  query: \"mutation ($id: Int!, $content: String!, $title: String!) { pages { update(id: $id, content: $content, editor: \\\"markdown\\\", locale: \\\"en\\\", isPrivate: false, isPublished: true, tags: [\\\"entite\\\"], title: $title, description: \\\"\\\") { responseResult { succeeded message } } } }\",\n  variables: {\n    id: meta.pageId,\n    content: fiche,\n    title: meta.nom\n  }\n};\n\nreturn { json: { body: JSON.stringify(body) } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        200
+      ],
+      "id": "00d0de66-633b-4d34-a724-73d1209d2a71",
+      "name": "Code7"
+    },
+    {
+      "parameters": {
+        "jsCode": "const createdItems = $('HTTP Request4').all(); // branche true du If1 (création)\nconst updatedItems = $('HTTP Request5').all(); // branche false du If1 (mise à jour)\n\nconst createdNoms = createdItems.map(i => {\n  try { return JSON.parse(i.json.body || '{}').variables?.title; } catch { return null; }\n}).filter(Boolean);\n\nconst updatedNoms = updatedItems.map(i => {\n  try { return JSON.parse(i.json.body || '{}').variables?.title; } catch { return null; }\n}).filter(Boolean);\n\nlet message = `✅ **Résumé de session traité par le Scribe IA**\\n\\n`;\nif (createdNoms.length > 0) {\n  message += `🆕 **${createdNoms.length} fiche(s) créée(s)** :\\n${createdNoms.map(n => `- ${n}`).join('\\n')}\\n\\n`;\n}\nif (updatedNoms.length > 0) {\n  message += `🔄 **${updatedNoms.length} fiche(s) mise(s) à jour** :\\n${updatedNoms.map(n => `- ${n}`).join('\\n')}\\n\\n`;\n}\nmessage += `📖 [Voir le résumé](https://votre-wiki.exemple.com/en/resumes/campagne)`;\n\nreturn [{ json: { message } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3980,
+        0
+      ],
+      "id": "2784d7b8-6cc1-4820-92d4-8c65095e7326",
+      "name": "Code8"
+    },
+    {
+      "parameters": {
+        "endpoint": "http://wikijs:3000/graphql",
+        "query": "{\n  pages { list(orderBy: TITLE) { path title } }\n  assets { list(folderId: 0, kind: ALL) { filename } }\n}",
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <WIKIJS_TOKEN>"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.graphql",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        240
+      ],
+      "id": "24169dc8-b333-4e17-ac24-713dabcb645e",
+      "name": "GraphQL"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $('Code2').all();\n\nconst pnjList = allItems.filter(i => i.json.type === 'pnj').map(i => i.json.nom);\nconst factionList = allItems.filter(i => i.json.type === 'faction').map(i => i.json.nom);\nconst culteList = allItems.filter(i => i.json.type === 'culte').map(i => i.json.nom);\nconst lieuList = allItems.filter(i => i.json.type === 'lieu').map(i => i.json.nom);\n\nreturn [{ json: { pnjList, factionList, culteList, lieuList } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        0
+      ],
+      "id": "3f40dba5-6d7a-4573-9874-a467bdf0bd8c",
+      "name": "Code9"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bzTGxIfqGBdbgtjo",
+          "mode": "list",
+          "cachedResultName": "PNJ résumé par fiche"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4440,
+        -160
+      ],
+      "id": "bc86b780-acbd-43e3-b138-dfac31e910f5",
+      "name": "Execute Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "GraphQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Code3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code4": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code5": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request6": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request4": {
+      "main": [
+        [
+          {
+            "node": "Code8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request5": {
+      "main": [
+        [
+          {
+            "node": "Code8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request7": {
+      "main": [
+        [
+          {
+            "node": "Code6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code6": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request8": {
+      "main": [
+        [
+          {
+            "node": "Code7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code7": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code8": {
+      "main": [
+        [
+          {
+            "node": "Code9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GraphQL": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code9": {
+      "main": [
+        [
+          {
+            "node": "Mattermost",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f4d3f6cc-ece6-400f-9c54-cf69511861fd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "319216e6ddc5d54100fbf801eedc5b1ccffe1e1549eb7e627df4e4f7429d7b65"
+  },
+  "id": "XZKx7MR8Mn3HPTu6",
+  "tags": []
+}
